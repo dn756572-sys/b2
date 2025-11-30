@@ -1,0 +1,165 @@
+# docker/docker-compose.yml
+version: '3.8'
+
+services:
+  # SQL Server Database
+  sql-server:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    container_name: food-ordering-sqlserver
+    environment:
+      SA_PASSWORD: "123456"
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+      - ../database/:/docker-entrypoint-initdb.d/
+    networks:
+      - food-ordering-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 123456 -Q 'SELECT 1' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: food-ordering-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - food-ordering-network
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Service Discovery - SỬA PORT: 3001 -> 8701
+  service-discovery:
+    build:
+      context: ../service-discovery
+      dockerfile: Dockerfile
+    container_name: food-ordering-service-discovery
+    environment:
+      NODE_ENV: development
+      PORT: 8701
+      SERVICE_DISCOVERY_PORT: 8701
+    ports:
+      - "8701:8701"
+    networks:
+      - food-ordering-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8701/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # API Gateway - SỬA PORT: 3000 -> 4000
+  api-gateway:
+    build:
+      context: ../api-gateway
+      dockerfile: Dockerfile
+    container_name: food-ordering-api-gateway
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      SERVICE_DISCOVERY_URL: http://service-discovery:8701
+      JWT_SECRET: your-super-secret-jwt-key-here
+    ports:
+      - "4000:4000"
+    depends_on:
+      - service-discovery
+    networks:
+      - food-ordering-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # User Service - SỬA: Loại bỏ database dependency ban đầu
+  user-service:
+    build:
+      context: ../user-service
+      dockerfile: Dockerfile
+    container_name: food-ordering-user-service
+    environment:
+      NODE_ENV: development
+      PORT: 3002
+      DB_HOST: sql-server
+      DB_PORT: 1433
+      DB_NAME: UserServiceDB
+      DB_USERNAME: sa
+      DB_PASSWORD: "123456"
+      SERVICE_DISCOVERY_URL: http://service-discovery:8701
+      JWT_SECRET: your-super-secret-jwt-key-here
+    ports:
+      - "3002:3002"
+    networks:
+      - food-ordering-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    # SỬA: Chỉ phụ thuộc vào network, không chờ database khởi động
+    depends_on:
+      - service-discovery
+
+  # Catalog Service
+  catalog-service:
+    build:
+      context: ../catalog-service
+      dockerfile: Dockerfile
+    container_name: food-ordering-catalog-service
+    environment:
+      NODE_ENV: development
+      PORT: 3003
+      DB_HOST: sql-server
+      DB_PORT: 1433
+      DB_NAME: CatalogServiceDB
+      DB_USERNAME: sa
+      DB_PASSWORD: "123456"
+      SERVICE_DISCOVERY_URL: http://service-discovery:8701
+    ports:
+      - "3003:3003"
+    networks:
+      - food-ordering-network
+    depends_on:
+      - service-discovery
+
+  # Frontend - SỬA PORT: 3007 -> 5173 (Vite default)
+  frontend:
+    build:
+      context: ../food-ordering-soa-frontend
+      dockerfile: Dockerfile
+    container_name: food-ordering-frontend
+    environment:
+      NODE_ENV: development
+      PORT: 5173
+      VITE_API_BASE_URL: http://localhost:4000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api-gateway
+    networks:
+      - food-ordering-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5173"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  sqlserver_data:
+  redis_data:
+
+networks:
+  food-ordering-network:
+    driver: bridge

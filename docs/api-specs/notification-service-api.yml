@@ -1,0 +1,293 @@
+openapi: 3.0.0
+info:
+  title: Notification Service API
+  description: SOA Food Ordering System - Notification Service
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000/api/notifications
+    description: Development server
+
+paths:
+  /send:
+    post:
+      summary: Send a notification
+      tags:
+        - Notifications
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendNotification'
+      responses:
+        '200':
+          description: Notification sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+
+  /preferences:
+    get:
+      summary: Get user's notification preferences
+      tags:
+        - Preferences
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Preferences retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesResponse'
+
+    put:
+      summary: Update notification preferences
+      tags:
+        - Preferences
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePreferences'
+      responses:
+        '200':
+          description: Preferences updated
+
+  /templates:
+    get:
+      summary: Get notification templates
+      tags:
+        - Templates
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Templates retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplatesResponse'
+
+    post:
+      summary: Create a notification template
+      tags:
+        - Templates
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTemplate'
+      responses:
+        '201':
+          description: Template created
+
+  /history:
+    get:
+      summary: Get user's notification history
+      tags:
+        - History
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Notification history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationHistory'
+
+components:
+  schemas:
+    SendNotification:
+      type: object
+      required:
+        - userId
+        - type
+        - title
+        - message
+      properties:
+        userId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [Email, SMS, Push, InApp]
+        title:
+          type: string
+        message:
+          type: string
+        data:
+          type: object
+
+    NotificationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        notificationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        message:
+          type: string
+
+    NotificationPreferences:
+      type: object
+      properties:
+        emailNotifications:
+          type: boolean
+        smsNotifications:
+          type: boolean
+        pushNotifications:
+          type: boolean
+        orderUpdates:
+          type: boolean
+        promotions:
+          type: boolean
+
+    PreferencesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/NotificationPreferences'
+
+    UpdatePreferences:
+      type: object
+      properties:
+        emailNotifications:
+          type: boolean
+        smsNotifications:
+          type: boolean
+        pushNotifications:
+          type: boolean
+        orderUpdates:
+          type: boolean
+        promotions:
+          type: boolean
+
+    NotificationTemplate:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        templateName:
+          type: string
+        templateType:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        isActive:
+          type: boolean
+
+    TemplatesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTemplate'
+
+    CreateTemplate:
+      type: object
+      required:
+        - templateName
+        - templateType
+        - body
+      properties:
+        templateName:
+          type: string
+        templateType:
+          type: string
+          enum: [Email, SMS, Push]
+        subject:
+          type: string
+        body:
+          type: string
+        variables:
+          type: array
+          items:
+            type: string
+
+    Notification:
+      type: object
+      properties:
+        notificationId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        message:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+
+    NotificationHistory:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            notifications:
+              type: array
+              items:
+                $ref: '#/components/schemas/Notification'
+            pagination:
+              $ref: '#/components/schemas/Pagination'
+
+    Pagination:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

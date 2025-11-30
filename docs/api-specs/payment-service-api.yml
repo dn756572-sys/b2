@@ -1,0 +1,207 @@
+openapi: 3.0.0
+info:
+  title: Payment Service API
+  description: SOA Food Ordering System - Payment Processing Service
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000/api/payments
+    description: Development server
+
+paths:
+  /process:
+    post:
+      summary: Process payment for an order
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessPayment'
+      responses:
+        '200':
+          description: Payment processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+
+  /methods:
+    get:
+      summary: Get user's payment methods
+      tags:
+        - Payment Methods
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Payment methods retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethodsResponse'
+
+    post:
+      summary: Add a payment method
+      tags:
+        - Payment Methods
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPaymentMethod'
+      responses:
+        '201':
+          description: Payment method added
+
+  /webhook/stripe:
+    post:
+      summary: Stripe webhook handler
+      tags:
+        - Webhooks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Webhook processed
+
+  /transactions/{transactionId}:
+    get:
+      summary: Get transaction details
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transaction details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionDetail'
+
+components:
+  schemas:
+    ProcessPayment:
+      type: object
+      required:
+        - orderId
+        - amount
+        - paymentMethod
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+        paymentMethod:
+          type: string
+          enum: [CreditCard, DebitCard, PayPal, MoMo, Cash]
+        paymentMethodId:
+          type: string
+        returnUrl:
+          type: string
+
+    PaymentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        paymentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        transactionId:
+          type: string
+        redirectUrl:
+          type: string
+        message:
+          type: string
+
+    PaymentMethod:
+      type: object
+      properties:
+        paymentMethodId:
+          type: string
+          format: uuid
+        methodType:
+          type: string
+        provider:
+          type: string
+        lastFour:
+          type: string
+        expiryDate:
+          type: string
+        isDefault:
+          type: boolean
+
+    PaymentMethodsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentMethod'
+
+    AddPaymentMethod:
+      type: object
+      required:
+        - methodType
+        - provider
+      properties:
+        methodType:
+          type: string
+          enum: [CreditCard, DebitCard, PayPal, MoMo]
+        provider:
+          type: string
+        accountNumber:
+          type: string
+        expiryDate:
+          type: string
+        cvv:
+          type: string
+
+    TransactionDetail:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        gatewayTransactionId:
+          type: string
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
